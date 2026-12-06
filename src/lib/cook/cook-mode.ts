@@ -57,3 +57,56 @@ export function ingredientsInStep<T extends { name: string }>(step: string, ingr
     return names.some((n) => text.includes(n));
   });
 }
+
+const MARK_SYMBOLS = "☆★○●◎◇◆□■▲△※";
+
+/**
+ * 材料のまとまりの目印（「A」「★」「タレ」など）。
+ * まとまり（section）があればそれ、なければ材料名の頭の「(A)」「A 」「★」。目印がなければ null
+ */
+export function ingredientMark(ing: { name: string; section?: string | null }): string | null {
+  if (ing.section?.trim()) {
+    const s = ing.section.normalize("NFKC").trim();
+    // 「(A)」「【A】」「A（合わせ調味料）」「Aの調味料」は A
+    const inner = s.replace(/^[(（【\[<]\s*([^)）】\]>]+?)\s*[)）】\]>]/, "$1");
+    const letter = inner.match(/^([a-zA-Z])(?![a-zA-Z])/);
+    if (letter) return letter[1].toUpperCase();
+    const sym = inner.match(new RegExp(`^([${MARK_SYMBOLS}])`));
+    return sym ? sym[1] : s;
+  }
+  const n = ing.name.normalize("NFKC").trim();
+  const letter = n.match(/^[(（【\[<]?\s*([a-zA-Z])\s*(?:[)）】\]>.:：・\s]|(?=[^\x00-\x7f]))/);
+  if (letter) return letter[1].toUpperCase();
+  const sym = n.match(new RegExp(`^([${MARK_SYMBOLS}])`));
+  return sym ? sym[1] : null;
+}
+
+/** 手順の文に目印（「A」「★」「タレ」）が出てくるか。A は英単語の一部（「OK」など）では数えない */
+function markInStep(step: string, mark: string): boolean {
+  const m = normalizeFood(mark);
+  if (!m) return false;
+  // 「A・Bを混ぜる」の・を消すと AB になるので、英字は・を残した文で探す
+  if (/^[a-z]$/.test(m)) return new RegExp(`(?<![a-z])${m}(?![a-z])`).test(step.normalize("NFKC").toLowerCase());
+  return normalizeFood(step).includes(m);
+}
+
+export type StepIngredients<T> = {
+  /** 手順に「Aを加える」などと目印で出てきたまとまり（中身の材料つき） */
+  groups: { mark: string; items: T[] }[];
+  /** 名前で出てきた材料（まとまりに入っているものは除く） */
+  others: T[];
+};
+
+/** この手順で使う材料。名前で出てくる材料に加えて、「Aを加える」の A の中身も出す */
+export function stepIngredients<T extends { name: string; section?: string | null }>(step: string, ingredients: T[]): StepIngredients<T> {
+  const byMark = new Map<string, T[]>();
+  for (const ing of ingredients) {
+    const mark = ingredientMark(ing);
+    if (!mark) continue;
+    byMark.set(mark, [...(byMark.get(mark) ?? []), ing]);
+  }
+  const groups = [...byMark].filter(([mark]) => markInStep(step, mark)).map(([mark, items]) => ({ mark, items }));
+  const inGroup = new Set(groups.flatMap((g) => g.items));
+  const others = ingredientsInStep(step, ingredients).filter((i) => !inGroup.has(i));
+  return { groups, others };
+}

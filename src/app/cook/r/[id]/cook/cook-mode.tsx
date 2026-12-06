@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { scaleAmount } from "@/lib/cook/amount";
-import { findTimers, formatSeconds, ingredientsInStep, voiceCommand } from "@/lib/cook/cook-mode";
+import { findTimers, formatSeconds, stepIngredients as findStepIngredients, voiceCommand } from "@/lib/cook/cook-mode";
 import type { RecipeIngredient } from "@/lib/cook/queries";
 
 type Timer = { id: number; label: string; step: number; endsAt: number; done: boolean };
@@ -179,7 +179,7 @@ export function CookMode({
 
   const stepText = page >= 1 && page <= steps.length ? steps[page - 1] : null;
   const stepTimers = useMemo(() => (stepText ? findTimers(stepText) : []), [stepText]);
-  const stepIngredients = useMemo(() => (stepText ? ingredientsInStep(stepText, ingredients) : []), [stepText, ingredients]);
+  const stepIngredients = useMemo(() => (stepText ? findStepIngredients(stepText, ingredients) : { groups: [], others: [] }), [stepText, ingredients]);
 
   // 画面の左右どちらを押したかで前後に進む（ボタンなどを押したときは除く）
   const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -269,17 +269,35 @@ export function CookMode({
                   ))}
                 </div>
               )}
-              {stepIngredients.length > 0 && (
+              {(stepIngredients.groups.length > 0 || stepIngredients.others.length > 0) && (
                 <div className="mt-6 rounded-xl border border-border bg-surface p-3">
                   <p className="mb-1 text-xs text-muted">この手順で使う材料</p>
-                  <ul className="space-y-1">
-                    {stepIngredients.map((ing, i) => (
-                      <li key={i} className="flex justify-between gap-2 text-base">
-                        <span>{ing.name}</span>
-                        <span className="font-semibold">{scaleAmount(ing.amount, factor)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {stepIngredients.groups.map((g) => (
+                    <div key={g.mark} className="mb-2">
+                      <p className="text-sm font-semibold text-accent">{g.mark}</p>
+                      <ul className="space-y-1 border-l-2 border-accent/40 pl-2">
+                        {g.items.map((ing, i) => (
+                          <li key={i} className="flex justify-between gap-2 text-base">
+                            <span>
+                              {ing.orPrevious && <span className="mr-1 text-xs font-semibold text-accent">または</span>}
+                              {ing.name}
+                            </span>
+                            <span className="font-semibold">{scaleAmount(ing.amount, factor)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  {stepIngredients.others.length > 0 && (
+                    <ul className="space-y-1">
+                      {stepIngredients.others.map((ing, i) => (
+                        <li key={i} className="flex justify-between gap-2 text-base">
+                          <span>{ing.name}</span>
+                          <span className="font-semibold">{scaleAmount(ing.amount, factor)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </section>
