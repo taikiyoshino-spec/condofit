@@ -7,11 +7,12 @@ export type Scope = "all" | "household" | "mine";
  * レシピの特徴（登録画面のチェックでタグを付け外しし、一覧・提案で絞り込む）。
  * key は URL の ?f=kids,noknife に使う
  */
+// 並びは絞り込みのボタンの順（よく使うノンフライヤーを先頭に）
 export const FEATURES = [
+  { key: "airfryer", tag: "ノンフライヤー", hint: "ノンフライヤーで作る" },
   { key: "kids", tag: "子供向け", hint: "子どもが食べやすい" },
   { key: "noknife", tag: "包丁不要", hint: "包丁・まな板を使わない" },
   { key: "nopan", tag: "フライパン不要", hint: "レンジや鍋だけで作れる" },
-  { key: "airfryer", tag: "ノンフライヤー", hint: "ノンフライヤーで作る" },
 ] as const;
 export type FeatureKey = (typeof FEATURES)[number]["key"];
 
